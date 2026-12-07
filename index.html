@@ -54,6 +54,7 @@ footer{text-align:center;color:#75869a;font-size:12px;padding:25px 15px}
     <button onclick="quick('Estoy en peligro ahora mismo.')">Peligro inmediato</button>
    </div>
    <div class="chatrow"><input id="message" placeholder="Escribe una consulta ficticia..." onkeydown="if(event.key==='Enter')sendMessage()"><button class="btn primary" onclick="sendMessage()">Enviar</button></div>
+   <div style="display:flex;justify-content:flex-end;margin-top:9px"><button class="btn small secondary" onclick="resetChat()">Nueva conversación</button></div>
    <div class="hint">La clasificación es orientativa y no determina culpabilidad ni sustituye la valoración de un funcionario.</div>
   </div>
   <div class="card">
@@ -88,13 +89,13 @@ footer{text-align:center;color:#75869a;font-size:12px;padding:25px 15px}
 <section id="about" class="view">
  <div class="hero"><div class="eyebrow">Alcance y gobernanza</div><h2>Sobre POLICÍA IA</h2><p>Propuesta académica de asistencia digital para explorar cómo la IA podría apoyar la orientación ciudadana y organizar información preliminar.</p></div>
  <div class="two">
-  <div class="card"><h3>Funciones incluidas en esta versión</h3><ul><li>Chat de orientación con respuestas demostrativas.</li><li>Identificación preliminar de categorías mediante reglas de texto.</li><li>Detección de expresiones de peligro inmediato para mostrar una advertencia.</li><li>Generación de resumen estructurado.</li><li>Bandeja policial ficticia con estados de revisión.</li><li>Indicadores agregados y exportación de datos ficticios.</li></ul></div>
+  <div class="card"><h3>Funciones incluidas en esta versión</h3><ul><li>Conversación por etapas con preguntas adaptadas a cada categoría.</li><li>Seguimiento del contexto y resumen progresivo de respuestas.</li><li>Identificación preliminar de categorías mediante reglas de texto.</li><li>Detección de expresiones de peligro inmediato para mostrar una advertencia.</li><li>Generación de resumen estructurado.</li><li>Bandeja policial ficticia con estados de revisión.</li><li>Indicadores agregados y exportación de datos ficticios.</li></ul></div>
   <div class="card"><h3>Próxima etapa institucional</h3><ul><li>Backend seguro y base de datos institucional.</li><li>Autenticación y permisos por rol.</li><li>Motor IA privado y documentos aprobados.</li><li>Auditoría, cifrado, copias de seguridad y política de retención.</li><li>Integración únicamente mediante autorización formal.</li><li>Pruebas de seguridad, calidad y accesibilidad.</li></ul></div>
  </div>
  <div class="card" style="margin-top:18px"><h3>Principios de uso responsable</h3><p style="line-height:1.7;color:var(--muted)">La IA solo apoya la orientación y organización inicial. No decide culpabilidad, no realiza perfiles de peligrosidad, no rechaza reportes, no reemplaza la atención humana y no debe manejar emergencias como sustituto de los canales oficiales. Los casos que involucren violencia, menores, amenazas o personas vulnerables requieren revisión humana prioritaria y atención cuidadosa.</p></div>
 </section>
 </main>
-<footer>POLICÍA IA · Prototipo académico no oficial · Versión 2.0 · No ingresar información personal o casos reales.</footer>
+<footer>POLICÍA IA · Prototipo académico no oficial · Versión 2.1 · No ingresar información personal o casos reales.</footer>
 <script>
 const cases=[
  {id:"DEMO-001",category:"Robo",priority:"Media",date:"2026-11-20",status:"Pendiente",summary:"Ejemplo ficticio de reporte por robo de un objeto personal."},
@@ -103,32 +104,98 @@ const cases=[
  {id:"DEMO-004",category:"Pérdida de objeto",priority:"Baja",date:"2026-11-23",status:"Revisado",summary:"Ejemplo ficticio de pérdida de un objeto."}
 ];
 let current=null;
-document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("nav button").forEach(x=>x.classList.remove("active"));document.querySelectorAll(".view").forEach(x=>x.classList.remove("active"));b.classList.add("active");document.getElementById(b.dataset.view).classList.add("active");if(b.dataset.view==="panel")renderCases()}));
+let conversation=null;
+document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>{
+ document.querySelectorAll("nav button").forEach(x=>x.classList.remove("active"));
+ document.querySelectorAll(".view").forEach(x=>x.classList.remove("active"));
+ b.classList.add("active");document.getElementById(b.dataset.view).classList.add("active");
+ if(b.dataset.view==="panel")renderCases();
+}));
+
+const categoryRules=[
+ {name:"Persona desaparecida",re:/persona desaparecida|desapareci[oó]|no encuentro a|no aparece|no sabemos dónde está|perd[ií] contacto con/},
+ {name:"Violencia familiar o interpersonal",re:/violencia|me golpe|me peg[oó]|maltrato|agresi[oó]n|mi pareja me|familiar me/},
+ {name:"Amenaza o intimidación",re:/amenaz|intimid|me dijo que me|me quieren hacer daño/},
+ {name:"Extorsión",re:/extorsi[oó]n|me exigen dinero|me piden dinero a cambio|cobro de piso/},
+ {name:"Robo o asalto",re:/robo|robado|me robaron|asalto|asaltaron|hurto|me quitaron/},
+ {name:"Incidente vial",re:/accidente|choque|colisi[oó]n|atropell|veh[ií]culo choc[oó]/},
+ {name:"Pérdida de objeto",re:/perd[ií]|extrav[ií]|no encuentro mi|se me perdi[oó]/}
+];
 function classify(t){
- const s=t.toLowerCase();
- const urgent=/estoy en peligro|me están atacando|me amenaza ahora|peligro inmediato|ayuda urgente|arma|herido|me sigue/.test(s);
- let category="Orientación general",priority="Baja";
- if(/robo|robado|asalto|hurto/.test(s))category="Robo";
- else if(/amenaza|amenaz|extorsi|intimid/.test(s))category="Amenaza";
- else if(/violencia|golpe|agresi|maltrato/.test(s))category="Violencia";
- else if(/accidente|choque|colisi/.test(s))category="Incidente vial";
- else if(/perd[ií]|extrav[ií]|perdida/.test(s))category="Pérdida de objeto";
- if(urgent)priority="Alta";else if(category==="Amenaza"||category==="Violencia")priority="Media";
- return {category,priority,urgent};
+ const s=t.toLowerCase(),match=categoryRules.find(r=>r.re.test(s));
+ const urgent=/(estoy en peligro ahora|peligro inmediato|me est[aá]n atacando|me est[aá] golpeando|est[aá]n intentando entrar|hay alguien armado ahora|me sigue y temo|necesito ayuda urgente|hay una persona herida)/i.test(s);
+ return {category:match?match.name:"Orientación general",priority:urgent?"Alta":match?"Media":"Baja",urgent};
 }
-function addBubble(text,who){const d=document.createElement("div");d.className="bubble "+who;d.textContent=text;const box=document.getElementById("chatbox");box.appendChild(d);box.scrollTop=box.scrollHeight}
+function addBubble(text,who){
+ const d=document.createElement("div");d.className="bubble "+who;d.textContent=text;
+ const box=document.getElementById("chatbox");box.appendChild(d);box.scrollTop=box.scrollHeight;
+}
+function beginConversation(text){
+ const c=classify(text);
+ conversation={category:c.category,priority:c.priority,urgent:c.urgent,facts:{description:text},asked:[],turns:0};
+}
+function updateUrgency(text){
+ if(/estoy en peligro ahora|peligro inmediato|me est[aá]n atacando|me est[aá] golpeando|est[aá]n intentando entrar|hay alguien armado ahora|necesito ayuda urgente|hay una persona herida/i.test(text)){
+  conversation.urgent=true;conversation.priority="Alta";
+ }
+}
+function saveAnswer(text){
+ const key=conversation.asked[conversation.asked.length-1];
+ if(key)conversation.facts[key]=text.trim();
+}
+function nextQuestion(){
+ const c=conversation, f=c.facts, cat=c.category;
+ if(c.urgent&&!f.safety){c.asked.push("safety");return "Lo primero es tu seguridad. ¿Estás en un lugar seguro en este momento?";}
+ if(["Amenaza o intimidación","Violencia familiar o interpersonal"].includes(cat)&&!f.safety){c.asked.push("safety");return "Quiero asegurarme de que estés bien. ¿Te encuentras en un lugar seguro ahora?";}
+ const questions={
+  "Robo o asalto":[["place","¿En qué lugar general ocurrió: una calle, parada, comercio o transporte público?"],["when","¿Aproximadamente cuándo ocurrió: hoy, ayer o en otra fecha y hora?"],["weapon","¿Hubo amenazas, uso de algún arma o contacto físico durante el hecho?"],["item","¿Qué tipo de objeto fue sustraído? No compartas números de cuenta, contraseñas ni datos privados."]],
+  "Amenaza o intimidación":[["channel","¿Cómo recibiste la amenaza: personalmente, por llamada, mensaje o redes sociales?"],["when","¿Cuándo ocurrió la amenaza más reciente?"],["repeat","¿Fue un hecho aislado o ha ocurrido más de una vez?"]],
+  "Violencia familiar o interpersonal":[["injury","¿Alguien resultó lesionado o necesita atención médica?"],["when","¿Cuándo ocurrió el hecho más reciente?"],["repeat","¿Es la primera vez que ocurre o ha sucedido anteriormente? Comparte solo lo que te resulte seguro."]],
+  "Persona desaparecida":[["lastSeen","¿Cuándo y dónde fue la última vez que alguien vio a esa persona? Indica solo fecha aproximada y lugar general."],["contact","¿Han intentado comunicarse o saben si hubo contacto reciente?"],["context","¿Hay alguna circunstancia que haga pensar que podría necesitar ayuda o estar en peligro?"]],
+  "Extorsión":[["channel","¿La exigencia llegó por llamada, mensaje, redes sociales o en persona?"],["demand","¿Qué te están exigiendo y han establecido algún plazo? No compartas datos bancarios ni realices pagos por indicación de este prototipo."],["when","¿Cuándo recibiste la comunicación más reciente?"]],
+  "Incidente vial":[["place","¿En qué zona o lugar general ocurrió el incidente vial?"],["injury","¿Hay personas lesionadas o que necesiten asistencia médica?"],["vehicles","¿Cuántos vehículos estuvieron involucrados, aproximadamente?"],["when","¿A qué hora o en qué momento ocurrió?"]],
+  "Pérdida de objeto":[["item","¿Qué objeto extraviaste? Evita compartir números de identificación, tarjetas o datos privados."],["place","¿Dónde recuerdas haberlo visto por última vez? Indica solo un lugar general."],["when","¿Cuándo notaste que ya no lo tenías?"]],
+  "Orientación general":[["need","¿Necesitas información sobre cómo reportar un hecho, dónde solicitar ayuda o cómo dar seguimiento a un trámite?"]]
+ };
+ const list=questions[cat]||questions["Orientación general"];
+ for(const [key,q] of list){if(!f[key]){c.asked.push(key);return q;}}
+ if(!f.additional&&c.turns<7){c.asked.push("additional");return "¿Hay algún otro detalle importante que quieras agregar para que el resumen sea más claro? No incluyas nombres ni direcciones exactas.";}
+ return null;
+}
+function updateSummary(){
+ const c=conversation,f=c.facts;
+ const labels={safety:"Seguridad actual",place:"Lugar general",when:"Fecha u hora",weapon:"Amenazas o armas",item:"Objeto",channel:"Medio de contacto",repeat:"Frecuencia",injury:"Lesiones",lastSeen:"Última vez visto",contact:"Contacto reciente",context:"Circunstancias",demand:"Exigencia",vehicles:"Vehículos",need:"Necesidad",additional:"Información adicional"};
+ const extra=Object.entries(f).filter(([k,v])=>k!=="description"&&v).map(([k,v])=>"<br><strong>"+esc(labels[k]||k)+":</strong> "+esc(v)).join("");
+ document.getElementById("summary").innerHTML="<strong>Categoría sugerida:</strong> "+esc(c.category)+"<br><strong>Prioridad orientativa:</strong> <span class='tag "+(c.urgent?"urgent":c.priority==="Media"?"high":"ok")+"'>"+esc(c.priority)+"</span><br><strong>Descripción:</strong> "+esc(f.description)+extra+"<br><br><strong>Estado:</strong> Pendiente de revisión humana<br><em>Resumen ficticio; no constituye una denuncia oficial.</em>";
+}
 function respond(text){
- const c=classify(text);current={text, ...c};
  addBubble(text,"user");
- let answer=c.urgent?"Si existe peligro inmediato, busca un lugar seguro y llama al 911 en Honduras. No esperes una respuesta de este prototipo.":"Puedo ayudarte a organizar la información de forma preliminar. Esta clasificación es automática y debe ser revisada por una persona.";
- addBubble(answer,"bot");
- document.getElementById("summary").innerHTML="<strong>Categoría sugerida:</strong> "+esc(c.category)+"<br><strong>Prioridad sugerida:</strong> <span class='tag "+(c.urgent?"urgent":c.priority==="Media"?"high":"ok")+"'>"+esc(c.priority)+"</span><br><strong>Descripción recibida:</strong> "+esc(text)+"<br><strong>Estado:</strong> Pendiente de revisión humana<br><br><em>Este resumen es ficticio y no constituye una denuncia oficial.</em>";
+ if(!conversation)beginConversation(text);
+ else{conversation.turns++;saveAnswer(text);conversation.facts.description+=" | "+text;updateUrgency(text);}
+ if(conversation.urgent){
+  addBubble("Si existe peligro inmediato, aléjate del riesgo si puedes hacerlo sin exponerte y llama al 911 en Honduras. Si hay personas lesionadas, solicita asistencia de emergencia. No esperes a terminar este chat. Este prototipo no transmite alertas.","bot");
+ }
+ const q=nextQuestion();
+ if(q){
+  const intros=["Gracias por explicarlo. ","Entiendo. ","De acuerdo, voy a precisar un dato. ","Gracias por compartirlo. "];
+  addBubble(intros[(conversation.turns+conversation.category.length)%intros.length]+q,"bot");
+ }else{
+  addBubble("Gracias. Con lo que has compartido puedo preparar un resumen preliminar para revisión humana. Puedes agregar otro detalle si lo consideras importante. Este sitio es solo una demostración académica.","bot");
+ }
+ current={text:conversation.facts.description,category:conversation.category,priority:conversation.priority,urgent:conversation.urgent,facts:conversation.facts};
+ updateSummary();
 }
 function sendMessage(){const el=document.getElementById("message"),t=el.value.trim();if(!t)return;respond(t);el.value=""}
 function quick(t){respond(t)}
+function resetChat(){
+ conversation=null;current=null;
+ document.getElementById("chatbox").innerHTML='<div class="bubble bot">Hola nuevamente. Cuéntame qué ocurrió o qué orientación necesitas. Haré preguntas distintas según el caso.</div>';
+ document.getElementById("summary").textContent="Aún no hay una consulta. Escribe un mensaje para generar una clasificación y un resumen demostrativo.";
+ document.getElementById("message").value="";
+}
 function esc(s){return String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]))}
 function copySummary(){if(!current){alert("Primero escribe una consulta.");return}const s="Categoría sugerida: "+current.category+"\nPrioridad sugerida: "+current.priority+"\nDescripción: "+current.text+"\nEstado: Pendiente de revisión humana\nPrototipo académico; no es denuncia oficial.";navigator.clipboard?.writeText(s).then(()=>alert("Resumen copiado."),()=>alert(s))}
-function addCase(){if(!current){alert("Primero genera un resumen.");return}const id="DEMO-"+String(Date.now()).slice(-6);cases.unshift({id,category:current.category,priority:current.priority,date:new Date().toISOString().slice(0,10),status:"Pendiente",summary:current.text});renderCases();alert("Registro agregado únicamente a la bandeja local de demostración.");}
+function addCase(){if(!current){alert("Primero genera un resumen.");return}const id="DEMO-"+String(Date.now()).slice(-6);cases.unshift({id,category:current.category,priority:current.priority,date:new Date().toISOString().slice(0,10),status:"Pendiente",summary:Object.entries(current.facts||{}).map(([k,v])=>k+": "+v).join(" | ")||current.text});renderCases();alert("Registro agregado únicamente a la bandeja local de demostración.");}
 function renderCases(){
  const q=(document.getElementById("search")?.value||"").toLowerCase(),f=document.getElementById("filter")?.value||"Todos";
  const filtered=cases.filter(c=>(f==="Todos"||c.status===f)&&(c.id.toLowerCase().includes(q)||c.category.toLowerCase().includes(q)));
